@@ -1,0 +1,11 @@
+Release Date: 30/07/2025  
+Domain: https://cx7.unfyd.com(v1.0.2.69)
+
+Enhancements:
+1) Addition and Removal of linkAuthToken in local storage
+
+SP Changes:
+- None 
+
+Table Changes: 
+- None

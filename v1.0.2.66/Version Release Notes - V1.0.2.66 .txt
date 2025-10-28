@@ -1,0 +1,15 @@
+Version Release Notes - V1.0.2.66 
+
+Date: 29/07/2025     
+
+New Features: -NA 
+
+Bug Fixes: -  
+
+Fixed issue in campaign filter  for query. 
+
+Remove API call  for token genration in email responses . 
+
+  
+
+Database Changes:NA 

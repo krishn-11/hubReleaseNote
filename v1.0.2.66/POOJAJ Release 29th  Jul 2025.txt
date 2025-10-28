@@ -1,0 +1,15 @@
+Release Date: 29/07/2025  
+Domain: https://cx7.unfyd.com(v1.0.2.65)
+
+1: BUG Fixed
+
+1. The default email for case creation field does not display any data 
+LINK>>Config Manager=>Deduplication => add default email for case 
+
+2. The user is unable to add criteria for deduplication
+LINK>>Config Manager=>Deduplication => add criteria
+
+3. The user is unable to add action for deduplication
+LINK>>Config Manager=>Deduplication => add action 
+
+=========================================================================

@@ -1,0 +1,13 @@
+Version Release Notes - V1.0.2.82
+ 
+Date: 20/08/2025  
+ 
+New Features: - 
+1.In AI Governance in API list accordion added retry configuration as per XD with crud functionality
+2.Intent master new changes as per XD with crud functionality
+3.Prompt Manager master new changes as per XD with crud functionality
+ 
+Bug Fixes: - 
+ 
+ 
+Database Changes: - None

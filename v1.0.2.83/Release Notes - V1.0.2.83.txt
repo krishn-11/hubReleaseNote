@@ -1,0 +1,13 @@
+Version Release Notes - V1.0.2.83
+ 
+Date: 21/08/2025  
+ 
+New Features: - 
+1.In AI Governance when click on service accordion value its open a preview dialog where 
+ Endpoint Key should be in password hidden format - complete
+2.In Intent master, Input collection field change the dropdown API and fix the patching functionlity
+ 
+Bug Fixes: - 
+ 
+ 
+Database Changes: - None

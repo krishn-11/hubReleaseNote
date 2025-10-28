@@ -1,0 +1,7 @@
+Version Release Notes - v1.0.2.70
+
+Date: 31/07/2025
+
+New Features:- Adding new features in link config manager master reopen functionality dropdown and change date format like hh:mm:ss
+Bug Fixes: -Casetype master while importing data more than 500 the number of data getting failed
+Database Changes:

@@ -1,0 +1,6 @@
+Version Release Notes - V1.0.2.77 
+Date: 08/08/2025
+New Features: -Added a new dropdown named Status inside Agent Status for Works.
+Bug Fixes: - NA.
+Database Changes: NA
+ 

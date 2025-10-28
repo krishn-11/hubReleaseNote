@@ -1,0 +1,5 @@
+Version Release Notes - V1.0.2.73 
+Date: 05/08/2025   
+New Features: - Implement Rule Duplicate UI and Functionality and popup on stop campaign 
+Bug Fixes: - NA
+Database Changes: - None 

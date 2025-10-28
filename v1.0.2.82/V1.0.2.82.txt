@@ -1,0 +1,6 @@
+Release Note - V1.0.2.82 
+Date: 20/08/2025    
+New Features: - NA
+Bug Fixes: - Pitch changes implement  encrypt and dcrypt reqBody and responseBody 
+             for DAP Audience in expertmode and external db
+Database Changes:NA 

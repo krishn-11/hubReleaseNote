@@ -1,0 +1,712 @@
+
+
+
+
+ALTER PROC [dbo].[usp_unfyd_canned_responses]
+@FLAG NVARCHAR(100) = 'GET',
+@PARENTID INT = NULL,
+@MESSAGE NVARCHAR(MAX) = '',
+@CREATEDBY BIGINT = NULL,
+@AgentId BIGINT = NULL,
+@PROCESSID INT = NULL,
+@LANGUAGECODE NVARCHAR(MAX) = '',
+@MODIFIEDBY BIGINT = NULL,
+@DELETEDBY  bigint = NULL,
+@ID INT = NULL,
+@MESSAGENAME NVARCHAR(100) = '',
+@SHORTCODE NVARCHAR(100) = '',
+@CHANNELCATEGORY NVARCHAR(MAX) = '',
+@IP nvarchar(100) = null,      
+@PUBLICIP nvarchar(100) = '',
+@BROWSERNAME nvarchar(100) =  '',
+@BROWSERVERSION nvarchar(100) =  '',
+@COLLECTIONNAME nvarchar(100) =  '',
+@CHILDREN NVARCHAR(MAX) = '',
+@STATUS BIT = '',
+@IsDeleted BIT = '',
+@CannedId INT = NULL,
+@Language nvarchar(200) = '',
+@MessageBody nvarchar(MAX) = '',
+@ApprovalStatus varchar(20) ='',
+@CANNEDTYPE nvarchar(50) ='',
+@PRIVATEIP NVARCHAR(100) =NULL
+AS
+BEGIN
+Declare @AUDITREFID nvarchar(200)   
+
+BEGIN TRANSACTION;
+SAVE TRANSACTION [CannedMessageMaster];      
+BEGIN TRY
+
+	IF @FLAG = 'GET'
+	BEGIN
+		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+		[Message] as Name,shortcode,[MessageName] as MessageName,um.UserName AgentId,ParentId,CollectionName 
+		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0
+		
+	END
+	IF @FLAG ='EDIT'
+BEGIN
+     --select *  FROM [CannedMessageMaster]  where IsDeleted = 0 and Id = @ID;
+	 select cml.Id,cm.Id CannedId,cml.LanguageCode,MessageName,MessageBody,ParentId,CollectionName,ChannelCategory,shortcode FROM [CannedMessageMaster]  cm with (nolock) 
+	 inner join unfyd_canned_responses_ml cml with (nolock) on cm.Id = cml.CannedId
+	 where cm.Id = @ID
+	 UNION ALL
+	 select Id,Id CannedId,LanguageCode,MessageName,Message [MessageBody],ParentId,CollectionName,ChannelCategory,shortcode 
+	 from [CannedMessageMaster] WITH (NOLOCK)  where Id = @ID 
+	 
+END
+IF @FLAG = 'INSERT'
+BEGIN
+    IF NOT EXISTS ( SELECT 1 FROM [CannedMessageMaster]  WITH (NOLOCK)  WHERE ISNULL(ParentId,'') = '' AND ProcessId = @PROCESSID AND CollectionName = @COLLECTIONNAME )
+    BEGIN
+        --IF NOT EXISTS ( SELECT 1 FROM [CannedMessageMaster] WITH (NOLOCK)  WHERE ParentId = @PARENTID AND ProcessId = @PROCESSID AND MessageName = @MESSAGENAME )
+        --BEGIN
+               SET @AUDITREFID = NEWID();
+
+            INSERT INTO [CannedMessageMaster] ( ParentId,AgentId, ApprovalStatus,CannedMessageStatus, CreatedBy, CreatedOn, ProcessId,LanguageCode, shortcode,Message, MessageName, ChannelCategory, IsDeleted, CollectionName,  Status,PublicIP,BrowserVersion,BrowserName, CannedType )
+            VALUES ( @PARENTID, @AgentId,@ApprovalStatus, 1, @CREATEDBY, GETDATE(), @PROCESSID, @LANGUAGECODE, @SHORTCODE,@MESSAGE, @MESSAGENAME, @CHANNELCATEGORY, 0, @COLLECTIONNAME, @STATUS ,@PUBLICIP,@BROWSERVERSION,@BROWSERNAME, @CANNEDTYPE);
+
+     SET @ID = SCOPE_IDENTITY();
+
+           
+			 IF ISNULL(@ID,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','INSERT','New Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id= CAST(@ID as bigint) FOR JSON PATH) as text),@AUDITREFID,@CREATEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+
+            SELECT 'Data added successfully' AS result, @ID AS 'Id',IsDeleted as 'Status'  FROM [CannedMessageMaster] WITH (NOLOCK)  where Id = @ID;
+        --END
+        --ELSE
+        --BEGIN
+        --    SELECT 'Article Name already exists' AS 'result',IsDeleted as 'Status' FROM [CannedMessageMaster] WITH (NOLOCK)  WHERE ParentId = @PARENTID AND ProcessId = @PROCESSID AND MessageName = @MESSAGENAME  ;
+        --END
+    END
+    ELSE
+    BEGIN
+        SELECT 'Collection Name already exists' AS 'result',IsDeleted as 'Status' FROM [CannedMessageMaster]  WITH (NOLOCK)  WHERE ISNULL(ParentId,'') = '' AND ProcessId = @PROCESSID AND CollectionName = @COLLECTIONNAME;
+    END
+END
+
+ IF(@FLAG='INSERT_ARTICLE_MSG')
+ BEGIN
+
+ INSERT INTO [CannedMessageMaster] ( ParentId,AgentId, ApprovalStatus,CannedMessageStatus, CreatedBy, CreatedOn, ProcessId,LanguageCode, shortcode,Message, MessageName, ChannelCategory, IsDeleted, CollectionName,  Status,PublicIP,BrowserVersion,BrowserName, CannedType )
+            VALUES ( @PARENTID, @AgentId,@ApprovalStatus, 1, @CREATEDBY, GETDATE(), @PROCESSID, @LANGUAGECODE, @SHORTCODE,@MESSAGENAME, NULL, @CHANNELCATEGORY, 0, @COLLECTIONNAME, @STATUS ,@PUBLICIP,@BROWSERVERSION,@BROWSERNAME, 'Article');
+	
+	
+	SET @ID = SCOPE_IDENTITY();
+
+ INSERT INTO [CannedMessageMaster] ( ParentId,AgentId, ApprovalStatus,CannedMessageStatus, CreatedBy, CreatedOn, ProcessId,LanguageCode, shortcode,Message, MessageName, ChannelCategory, IsDeleted, CollectionName,  Status,PublicIP,BrowserVersion,BrowserName, CannedType )
+            VALUES ( @ID, @AgentId,@ApprovalStatus, 1, @CREATEDBY, GETDATE(), @PROCESSID, @LANGUAGECODE, @SHORTCODE,@MESSAGE, NULL, @CHANNELCATEGORY, 0, @COLLECTIONNAME, @STATUS ,@PUBLICIP,@BROWSERVERSION,@BROWSERNAME, 'Message');
+	
+	SELECT 'Data added successfully' AS result, @ID AS 'Id',IsDeleted as 'Status'  FROM [CannedMessageMaster] WITH (NOLOCK)  where Id = @ID;
+ END
+
+  IF(@FLAG='INSERT_MSG')
+ BEGIN
+
+ INSERT INTO [CannedMessageMaster] ( ParentId,AgentId, ApprovalStatus,CannedMessageStatus, CreatedBy, CreatedOn, ProcessId,LanguageCode, shortcode,Message, MessageName, ChannelCategory, IsDeleted, CollectionName,  Status,PublicIP,BrowserVersion,BrowserName, CannedType )
+            VALUES ( @PARENTID, @AgentId,@ApprovalStatus, 1, @CREATEDBY, GETDATE(), @PROCESSID, @LANGUAGECODE, @SHORTCODE,@MESSAGE, NULL, @CHANNELCATEGORY, 0, @COLLECTIONNAME, @STATUS ,@PUBLICIP,@BROWSERVERSION,@BROWSERNAME, 'Message');
+	
+	SELECT 'Data added successfully' AS result, @PARENTID AS 'Id',IsDeleted as 'Status'  FROM [CannedMessageMaster] WITH (NOLOCK)  where Id = @PARENTID;
+ END
+
+ IF(@FLAG='ACTIVATE_COLLECTION')
+BEGIN
+	IF EXISTS ( SELECT 1 FROM [CannedMessageMaster] WITH (NOLOCK)   WHERE ISNULL(ParentId,'') = '' AND ProcessId = @PROCESSID AND CollectionName = @COLLECTIONNAME )
+	BEGIN
+		update [CannedMessageMaster] set  IsDeleted = 0,Status=1,DeletedBy=cast(@DELETEDBY as int), DeletedOn=getdate()
+		where CollectionName=@COLLECTIONNAME and Processid = @PROCESSID 
+			----------AUDIT-----------
+							select @Id = Id from CannedMessageMaster where CollectionName=@COLLECTIONNAME and Processid = @PROCESSID
+							SET @AUDITREFID = NEWID();
+							IF ISNULL(@ID,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','ACTIVATE','Old Value',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@ID as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+								@PRIVATEIP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+							----------AUDIT-----------
+		Select 'Data Enabled successfully' as 'result'
+	END
+	ELSE
+	BEGIN
+		Select 'Data already enabled' as 'result'
+	END
+END
+ 
+ IF(@FLAG='ACTIVATE_ARTICLE')
+BEGIN
+	IF EXISTS (  SELECT 1 FROM [CannedMessageMaster]  WITH (NOLOCK) WHERE ParentId = @PARENTID AND ProcessId = @PROCESSID AND MessageName = @MESSAGENAME  )
+	BEGIN
+		update [CannedMessageMaster] set  IsDeleted = 0,Status=1,DeletedBy=cast(@DELETEDBY as int), DeletedOn=getdate()
+		where MessageName=@MessageName and ParentId=@ParentId and Processid = @PROCESSID 
+		----------AUDIT-----------
+							select @Id = Id from CannedMessageMaster   WITH (NOLOCK)  where MessageName=@MessageName and ParentId=@ParentId and Processid = @PROCESSID
+							SET @AUDITREFID = NEWID();
+							IF ISNULL(@ID,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','ACTIVATE','Old Value',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@ID as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+								@PRIVATEIP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+							----------AUDIT-----------
+
+		Select 'Data Enabled successfully' as 'result'
+	END
+	ELSE
+	BEGIN
+		Select 'Data already enabled' as 'result'
+	END
+END
+
+
+
+if @FLAG = 'INSERTMESSAGE'
+BEGIN
+ INSERT INTO unfyd_canned_responses_ml  ( CannedId, LanguageCode, MessageBody,CreatedBy, CreatedOn, ProcessId,IsDeleted)
+            VALUES ( @CannedId, @LANGUAGECODE, @MessageBody, @CREATEDBY, GETDATE(), @PROCESSID,0);
+			   SET @AUDITREFID = NEWID();
+			 SET @ID = SCOPE_IDENTITY();
+
+            IF ISNULL(@ID, '') != ''
+            BEGIN
+                INSERT INTO unfyd_mst_audit (  ModuleName, ActionType, ActionValue, JsonData, RefID, ActionBy,ActionOn, PublicIP, PrivateIP, BrowserName, BrowserVersion )
+                VALUES ( 'CannedMessages', 'INSERT', 'New Value', CAST((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = @ID FOR JSON PATH) AS TEXT), @AUDITREFID, @CREATEDBY, GETDATE(), @PUBLICIP, @IP, @BROWSERNAME, @BROWSERVERSION  );
+            END
+
+
+END
+ 
+ IF @FLAG = 'UPDATE_ARTICLE'
+ BEGIN
+                SET @AUDITREFID = NEWID();
+
+        IF NOT EXISTS ( SELECT 1 FROM [CannedMessageMaster] WITH (NOLOCK) WHERE ParentId = @PARENTID AND ProcessId = @PROCESSID AND MessageName = @MESSAGENAME  and Id != @ID )
+
+		 BEGIN
+							IF ISNULL(@Id,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','UPDATE','Old Value',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+		 UPDATE [CannedMessageMaster] SET Message = @MESSAGE,ModifiedBy = @MODIFIEDBY,ModifiedOn = GETDATE(),shortcode = @SHORTCODE, MessageName = @MESSAGENAME,
+									ChannelCategory=@CHANNELCATEGORY, LanguageCode=@LANGUAGECODE,CollectionName = @COLLECTIONNAME,Status=@STATUS,AgentId=@AgentId,ApprovalStatus = @ApprovalStatus
+									WHERE Id = @ID
+									
+								IF ISNULL(@ID,'') != ''
+								BEGIN
+									insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+									values('CannedMessages','UPDATE','New Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+									@IP,@BROWSERNAME,@BROWSERVERSION)
+								END 
+						SELECT 'Data updated successfully' as result,IsDeleted as 'Status' FROM [CannedMessageMaster]   WITH (NOLOCK)  ;
+
+
+						--Delete from unfyd_canned_responses_ml where  CannedId = @ID;
+			END
+			ELSE
+			BEGIN
+				SELECT 'Article Name already exists' AS 'result'
+			END
+END
+
+	
+	
+IF @FLAG = 'UPDATE_MESSAGE'
+BEGIN
+
+			--UPDATE unfyd_canned_responses_ml SET ModifiedBy = @MODIFIEDBY,ModifiedOn = GETDATE(),MessageBody = @MessageBody
+			--WHERE CannedId = @CannedId and LanguageCode = @LANGUAGECODE
+			IF EXISTS (SELECT 1 FROM unfyd_canned_responses_ml    WITH (NOLOCK) WHERE CannedId = @CannedId AND LanguageCode = @LANGUAGECODE)
+				BEGIN
+					UPDATE unfyd_canned_responses_ml
+					SET ModifiedBy = @MODIFIEDBY,
+						ModifiedOn = GETDATE(),
+						MessageBody = @MessageBody
+					WHERE CannedId = @CannedId AND LanguageCode = @LANGUAGECODE;
+				END
+			ELSE
+				BEGIN
+					INSERT INTO unfyd_canned_responses_ml (CannedId, LanguageCode, ModifiedBy, ModifiedOn, MessageBody)
+					VALUES (@CannedId, @LANGUAGECODE, @MODIFIEDBY, GETDATE(), @MessageBody);
+				END
+END
+
+IF @FLAG = 'UPDATE_ARTICLE_NAME'
+BEGIN
+							IF ISNULL(@Id,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','UPDATE','Old Value',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+
+			UPDATE [CannedMessageMaster] SET ModifiedBy = @MODIFIEDBY,ModifiedOn = GETDATE(),Message = @Message
+			WHERE Id = @ID
+
+			IF ISNULL(@Id,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','UPDATE','New Value',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+
+			SELECT 'Data updated successfully' as result;
+END
+
+	IF @FLAG = 'UPDATE'
+	BEGIN
+		IF NOT EXISTS ( SELECT 1 FROM [CannedMessageMaster] WITH (NOLOCK)  WHERE ISNULL(ParentId,'') = '' AND ProcessId = @PROCESSID  AND CollectionName = @COLLECTIONNAME and Id != @ID)
+			BEGIN
+				SET @AUDITREFID = NEWID();
+					   IF ISNULL(@ID,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','UPDATE','Old Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+							UPDATE [CannedMessageMaster] SET ModifiedBy = @MODIFIEDBY,ModifiedOn = GETDATE(),AgentId=@AgentId,ApprovalStatus = @ApprovalStatus,
+							ChannelCategory=@CHANNELCATEGORY, LanguageCode=@LANGUAGECODE,CollectionName = @COLLECTIONNAME,Message = @COLLECTIONNAME,Status=@STATUS
+							WHERE Id = @ID
+							IF ISNULL(@ID,'') != ''
+								BEGIN
+									insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+									values('CannedMessages','UPDATE','New Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+									@IP,@BROWSERNAME,@BROWSERVERSION)
+								END 
+
+			SELECT 'Data updated successfully' as result;
+			 END
+			 ELSE
+    BEGIN
+        SELECT 'Collection Name already exists' AS 'result';
+    END
+	END		
+
+	IF @FLAG = 'DELETE'
+	IF ((SELECT COUNT(Id) FROM CannedMessageMaster WITH (NOLOCK)  WHERE ParentId = @Id and IsDeleted = 0) > 0)
+	BEGIN
+		SELECT 'ArticleMapped' AS result;
+	END
+	ELSE
+	BEGIN
+	SET @AUDITREFID = NEWID();
+
+		Update CannedMessageMaster SET Status=0,IsDeleted = 1,DeletedBy = @DELETEDBY,DeletedOn = GETDATE()
+		WHERE ID = @ID 
+
+			IF ISNULL(@Id,'') != ''
+				BEGIN
+					insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+					values('CannedMessages','DELETE','Soft Delete',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+					@IP,@BROWSERNAME,@BROWSERVERSION)
+				END
+		SELECT 'Data deleted successfully' as result;
+	END
+
+	IF @FLAG = 'DELETE_MESSAGE'
+	BEGIN
+	SET @AUDITREFID = NEWID();
+	IF ISNULL(@Id,'') != ''
+				BEGIN
+					insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+					values('CannedMessages','DELETE','Soft Delete',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+					@IP,@BROWSERNAME,@BROWSERVERSION)
+				END
+
+		Update CannedMessageMaster SET Status=0,IsDeleted = 1,DeletedBy = @DELETEDBY,DeletedOn = GETDATE()
+		WHERE ID = @ID
+
+		SELECT 'Data deleted successfully' as result;
+	END
+
+	IF @FLAG = 'DELETE_ML_MESSAGE'
+	BEGIN
+	SET @AUDITREFID = NEWID();
+	IF ISNULL(@Id,'') != ''
+				BEGIN
+					insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+					values('CannedMessages','DELETE','Soft Delete',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+					@IP,@BROWSERNAME,@BROWSERVERSION)
+				END
+
+		Update unfyd_canned_responses_ml SET IsDeleted = 1,DeletedBy = @DELETEDBY,DeletedOn = GETDATE()
+		WHERE ID = @ID
+
+		SELECT 'Data deleted successfully' as result;
+	END
+
+	IF @FLAG = 'DELETE_ARTCLE_MESSAGE'
+	IF ((SELECT COUNT(Id) FROM CannedMessageMaster WITH (NOLOCK)  WHERE ParentId = @Id and IsDeleted = 0) > 0 OR
+	(SELECT COUNT(Id) FROM unfyd_canned_responses_ml WITH (NOLOCK)  WHERE CannedId = @Id and IsDeleted = 0) > 0)
+	BEGIN
+		SELECT 'Message Mapped' AS result;
+	END
+	ELSE
+	BEGIN
+	SET @AUDITREFID = NEWID();
+
+		Update CannedMessageMaster SET Status=0,IsDeleted = 1,DeletedBy = @DELETEDBY,DeletedOn = GETDATE()
+		WHERE ID = @ID 
+
+			IF ISNULL(@Id,'') != ''
+				BEGIN
+					insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+					values('CannedMessages','DELETE','Soft Delete',Cast((SELECT * FROM CannedMessageMaster WITH (NOLOCK) WHERE ID = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@DELETEDBY,GETDATE(),@PUBLICIP,
+					@IP,@BROWSERNAME,@BROWSERVERSION)
+				END
+		SELECT 'Data deleted successfully' as result;
+	END
+
+		--IF @FLAG = 'GET_FOR_WORKSPACE'
+		--BEGIN
+		--	SELECT Id, 0 ParentId,CollectionName [Collection],MessageName Article,Message  [MESSAGE] ,sc.shortcode as shortcode into #temp
+		--	FROM [CannedMessageMaster] sc with (nolock) 
+		--	WHERE IsDeleted = 0 AND ISNULL(parentId,'') = '' and ProcessId = @PROCESSID
+		
+				 
+		--	SELECT Id, ParentId ParentId,CollectionName [Collection],MessageName Article, Message ,sc.shortcode as shortcode,sc.LanguageCode into #temp1
+		--	FROM [CannedMessageMaster] sc with (nolock) CROSS APPLY STRING_SPLIT(sc.ChannelCategory, ',') as S 
+		--	WHERE IsDeleted = 0 AND sc.parentId <> 0  AND ProcessId = @PROCESSID
+		--	AND LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	AND S.value IN (SELECT data FROM FN_SPLIT(@CHANNELCATEGORY, ','))
+		
+		
+		--	select * into #temp2 from (
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](sc.Message),'&nbsp;',' ') [Message],sc.shortcode,sc.LanguageCode
+		--	FROM #temp1 sc 
+		--	union all
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,dbo.[unfyd_fn_RemoveHTMLTags](crm.MessageBody) [Message] ,sc.shortcode,crm.LanguageCode
+		--	FROM #temp1 sc left outer join unfyd_canned_responses_ml crm WITH (NOLOCK)  on sc.Id = crm.CannedId 
+		--	where CRM.LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	) tab
+		
+		--	select (
+		--	SELECT parent.Id, parent.ParentId ParentId,parent.Collection [Collection],parent.Article Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](parent.Message),'&nbsp;',' ') [Message],parent.shortcode as shortcode,
+		--	(select(select * from #temp2 article where parent.id = article.ParentId for json auto)) Article
+		--	FROM #temp parent for json auto ) as SystemCannedData
+		--END
+
+
+		--IF @FLAG = 'GET_FOR_WORKSPACE'
+		--BEGIN
+		--	SELECT Id, 0 ParentId,CollectionName [Collection],MessageName Article,Message  [MESSAGE] ,sc.shortcode as shortcode into #temp
+		--	FROM [CannedMessageMaster] sc with (nolock) 
+		--	WHERE IsDeleted = 0 AND ISNULL(parentId,'') = '' and ProcessId = @PROCESSID
+		
+				 
+		--	SELECT Id, ParentId ParentId,CollectionName [Collection],MessageName Article, Message ,sc.shortcode as shortcode,sc.LanguageCode into #temp1
+		--	FROM [CannedMessageMaster] sc with (nolock) CROSS APPLY STRING_SPLIT(sc.ChannelCategory, ',') as S 
+		--	WHERE IsDeleted = 0 AND sc.parentId <> 0  AND ProcessId = @PROCESSID
+		--	AND LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	AND S.value IN (SELECT data FROM FN_SPLIT(@CHANNELCATEGORY, ','))
+		
+		
+		--	select * into #temp2 from (
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,REPLACE((sc.Message),'&nbsp;',' ') [Message],sc.shortcode,sc.LanguageCode
+		--	FROM #temp1 sc 
+		--	union all
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,(crm.MessageBody) [Message] ,sc.shortcode,crm.LanguageCode
+		--	FROM #temp1 sc left outer join unfyd_canned_responses_ml crm WITH (NOLOCK)  on sc.Id = crm.CannedId 
+		--	where CRM.LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	) tab
+		
+		--	select (
+		--	SELECT parent.Id, parent.ParentId ParentId,parent.Collection [Collection],parent.Article Article,REPLACE((parent.Message),'&nbsp;',' ') [Message],parent.shortcode as shortcode,
+		--	(select(select * from #temp2 article where parent.id = article.ParentId for json auto)) Article
+		--	FROM #temp parent for json auto ) as SystemCannedData
+		--END
+
+		--IF @FLAG = 'GET_FOR_WORKSPACE'
+		--BEGIN
+		--	SELECT Id, 0 ParentId,CollectionName [Collection],MessageName Article,Message  [MESSAGE] ,sc.shortcode as shortcode into #temp
+		--	FROM [CannedMessageMaster] sc with (nolock) 
+		--	WHERE IsDeleted = 0 AND ISNULL(parentId,'') = '' and ProcessId = @PROCESSID
+		
+				 
+		--	SELECT Id, ParentId ParentId,CollectionName [Collection],MessageName Article, Message ,sc.shortcode as shortcode,sc.LanguageCode into #temp1
+		--	FROM [CannedMessageMaster] sc with (nolock) CROSS APPLY STRING_SPLIT(sc.ChannelCategory, ',') as S 
+		--	WHERE IsDeleted = 0 AND sc.parentId <> 0  AND ProcessId = @PROCESSID
+		--	AND LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	AND S.value IN (SELECT data FROM FN_SPLIT(@CHANNELCATEGORY, ','))
+		
+		
+		--	select * into #temp2 from (
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](sc.Message),'&nbsp;',' ') [Message],sc.shortcode,sc.LanguageCode
+		--	FROM #temp1 sc 
+		--	union all
+		--	SELECT sc.Id, sc.ParentId ParentId,Article,dbo.[unfyd_fn_RemoveHTMLTags](crm.MessageBody) [Message] ,sc.shortcode,crm.LanguageCode
+		--	FROM #temp1 sc left outer join unfyd_canned_responses_ml crm WITH (NOLOCK)  on sc.Id = crm.CannedId 
+		--	where CRM.LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+		--	) tab
+		
+		--	select (
+		--	SELECT parent.Id, parent.ParentId ParentId,parent.Collection [Collection],parent.Article Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](parent.Message),'&nbsp;',' ') [Message],parent.shortcode as shortcode,
+		--	(select(select * from #temp2 article where parent.id = article.ParentId for json auto)) Article
+		--	FROM #temp parent for json auto ) as SystemCannedData
+		--END
+
+
+		IF @FLAG = 'GET_FOR_WORKSPACE'
+		BEGIN
+			SELECT Id, 0 ParentId,CollectionName [Collection],MessageName Article,Message  [MESSAGE] ,sc.shortcode as shortcode into #temp
+			FROM [CannedMessageMaster] sc with (nolock) 
+			WHERE IsDeleted = 0 AND ISNULL(parentId,'') = '' and ProcessId = @PROCESSID
+		
+				 
+			SELECT Id, ParentId ParentId,CollectionName [Collection],MessageName Article, Message ,sc.shortcode as shortcode,sc.LanguageCode into #temp1
+			FROM [CannedMessageMaster] sc with (nolock) CROSS APPLY STRING_SPLIT(sc.ChannelCategory, ',') as S 
+			WHERE IsDeleted = 0 AND sc.parentId <> 0  AND ProcessId = @PROCESSID
+			AND LanguageCode in (select data from dbo.FN_SPLIT('en',','))
+			AND S.value IN (SELECT data FROM FN_SPLIT(@CHANNELCATEGORY, ','))
+		
+		
+			--select * into #temp2 from (
+			--SELECT sc.Id, sc.ParentId ParentId,Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](sc.Message),'&nbsp;',' ') [Message],sc.shortcode,sc.LanguageCode
+			--FROM #temp1 sc 
+			--union all
+			--SELECT sc.Id, sc.ParentId ParentId,Article,dbo.[unfyd_fn_RemoveHTMLTags](crm.MessageBody) [Message] ,sc.shortcode,crm.LanguageCode
+			--FROM #temp1 sc left outer join unfyd_canned_responses_ml crm WITH (NOLOCK)  on sc.Id = crm.CannedId 
+			--where CRM.LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+			--) tab
+
+			IF @LANGUAGECODE != 'en'
+			BEGIN
+				SELECT sc.Id, sc.ParentId ParentId,Article,dbo.[unfyd_fn_RemoveHTMLTags](crm.MessageBody) [Message] ,sc.shortcode,crm.LanguageCode
+				into #temp2 FROM #temp1 sc with (nolock) left outer join unfyd_canned_responses_ml crm WITH (NOLOCK)  on sc.Id = crm.CannedId 
+				where CRM.LanguageCode in (select data from dbo.FN_SPLIT(@LANGUAGECODE,','))
+
+				select (
+				SELECT parent.Id, parent.ParentId ParentId,parent.Collection [Collection],parent.Article Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](parent.Message),'&nbsp;',' ') [Message],parent.shortcode as shortcode,
+				(select(select * from #temp2 article  with (nolock)  where parent.id = article.ParentId for json auto)) Article
+				FROM #temp parent for json auto ) as SystemCannedData
+			END
+			ELSE
+			BEGIN
+				SELECT sc.Id, sc.ParentId ParentId,Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](sc.Message),'&nbsp;',' ') [Message],sc.shortcode,sc.LanguageCode
+				 into #temp3 FROM #temp1 sc 
+
+				 select (
+				SELECT parent.Id, parent.ParentId ParentId,parent.Collection [Collection],parent.Article Article,REPLACE(dbo.[unfyd_fn_RemoveHTMLTags](parent.Message),'&nbsp;',' ') [Message],parent.shortcode as shortcode,
+				(select(select * from #temp3 article  with (nolock)  where parent.id = article.ParentId for json auto)) Article
+				FROM #temp parent for json auto ) as SystemCannedData
+			END
+		
+			
+		END
+
+
+IF @FLAG = 'UPDATE_APPROVAL_STATUS'
+BEGIN
+
+SET @AUDITREFID = NEWID();
+					   IF ISNULL(@ID,'') != ''
+							BEGIN
+								insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+								values('CannedMessages','UPDATE','Old Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+								@IP,@BROWSERNAME,@BROWSERVERSION)
+							END 
+
+	UPDATE [CannedMessageMaster] SET ModifiedBy = @MODIFIEDBY,ModifiedOn = GETDATE(),ApprovalStatus = @ApprovalStatus
+	WHERE  Id = @ID
+
+
+		IF ISNULL(@ID,'') != ''
+								BEGIN
+									insert into unfyd_mst_audit  (ModuleName,ActionType,ActionValue,JsonData,RefID,ActionBy,ActionOn,PublicIP,PrivateIP,BrowserName,BrowserVersion)
+									values('CannedMessages','UPDATE','New Value',Cast((SELECT * FROM CannedMessageMaster  WITH (NOLOCK) WHERE Id = CAST(@Id as bigint) FOR JSON PATH) as text),@AUDITREFID,@MODIFIEDBY,GETDATE(),@PUBLICIP,
+									@IP,@BROWSERNAME,@BROWSERVERSION)
+								END 
+	SELECT 'Status updated successfully' as result;
+END
+
+IF @FLAG ='PATCH_DATA'
+BEGIN
+     --select *  FROM [CannedMessageMaster]  where IsDeleted = 0 and Id = @ID;
+	 select cml.Id,cm.Id CannedId,cml.LanguageCode,MessageName,MessageBody,ParentId,CollectionName,ChannelCategory,shortcode FROM [CannedMessageMaster]  cm with (nolock) 
+	 inner join unfyd_canned_responses_ml cml with (nolock) on cm.Id = cml.CannedId
+	 where cm.Id = @ID
+	 UNION ALL
+	 select Id,Id CannedId,LanguageCode,MessageName,Message [MessageBody],ParentId,CollectionName,ChannelCategory,shortcode 
+	 from [CannedMessageMaster] WITH (NOLOCK)  where Id = @ID
+
+	 select * from [CannedMessageMaster] where Id = (select ParentId from [CannedMessageMaster] WITH (NOLOCK)  where Id = @ID)
+	 
+END
+
+IF @FLAG = 'GET_FOR_WORKS'
+BEGIN
+ 
+Declare @Processid1 int = @Processid
+Declare @languagecode1 varchar(100)=@languagecode
+Declare @channelcategory1 varchar(40)=@channelcategory
+ 
+	drop table if exists #temp5
+	select * into #temp5 from CannedMessageMaster with(nolock) 
+	where ProcessId = @Processid1 and ID not in (Select ParentID from CannedMessageMaster with(nolock)  where ParentID is not null 
+	and ProcessId = @Processid1 and LanguageCode = @languagecode1 and ChannelCategory = @channelcategory1 and IsDeleted = 0)
+	and LanguageCode = @languagecode1 and ChannelCategory = @channelcategory1 and IsDeleted = 0
+	select cm.Id,cm.ParentId,cm.Message,cm.CannedMessageStatus,
+	case when cm.ParentId is NULL then 'Collection' when t1.Id is not NULL then 'Message' else 'Article' end  [Type] from CannedMessageMaster cm with(nolock) 
+	left outer join #temp5 t1 on cm.Id = t1.Id
+	where cm.ProcessId = @Processid1 and cm.LanguageCode = @languagecode1 and cm.ChannelCategory = @channelcategory1 and cm.IsDeleted = 0
+	order by cm.Id
+ 
+--Declare @Processid1 int = @Processid
+ 
+--Declare @languagecode1 varchar(100)=@languagecode
+--Declare @channelcategory1 varchar(40)=@channelcategory
+ 
+--Drop table if exists #NonParentMessages,#FilteredCannedMessage
+--	SELECT Id, ParentId, Message, CannedMessageStatus into #FilteredCannedMessage
+--    FROM CannedMessageMaster WITH (NOLOCK)
+--    WHERE ProcessId = @PROCESSID1
+--      AND LanguageCode = @LANGUAGECODE1
+--      AND ChannelCategory = @CHANNELCATEGORY1
+--      AND IsDeleted = 0
+ 
+--	  SELECT fcm.*
+--INTO #NonParentMessages
+--FROM #FilteredCannedMessage fcm
+--OUTER APPLY (
+--    SELECT TOP 1 1 AS ExistsFlag
+--    FROM #FilteredCannedMessage AS child
+--    WHERE child.ParentID = fcm.ID
+--) AS checkChild
+--WHERE checkChild.ExistsFlag IS NULL
+ 
+ 
+--SELECT cm.Id,
+--       cm.ParentId,
+--       cm.Message,
+--       cm.CannedMessageStatus,
+--       CASE 
+--           WHEN cm.ParentId IS NULL THEN 'Collection'
+--           WHEN t1.Id IS NOT NULL THEN 'Message'
+--           ELSE 'Article'
+--       END AS [Type]
+--FROM #FilteredCannedMessage cm
+--LEFT JOIN #NonParentMessages t1 ON cm.Id = t1.Id
+--Order by ID 
+END
+
+--IF @FLAG = 'GET_DATA'
+--BEGIN
+--		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+--		[Message] as Name,shortcode,[MessageName] as MessageName,um.UserName AgentId,ParentId,CollectionName 
+--		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+--		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 and ParentId is Null
+
+--		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+--		[Message] as Name,shortcode,[MessageName] as MessageName,um.UserName AgentId,ParentId,CollectionName 
+--		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+--		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 and ParentId is not Null
+ 
+ 
+--		select Id,Null as ChannelCategory,LanguageCode, Null as ApprovalStatus, MessageBody as Name,
+--		NULL as shortcode,NULL as MessageName,NULL as AgentId,CannedId as ParentId, NULL as CollectionName
+--		from unfyd_canned_responses_ml where ProcessId = @PROCESSID
+
+--		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+--		[Message] as Name,shortcode,[MessageName] as MessageName,um.UserName AgentId,ParentId,CollectionName 
+--		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+--		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 
+--END
+
+IF @FLAG = 'GET_NEW_DATA'
+BEGIN
+
+select * from CannedMessageMaster with(nolock) where ProcessId = @PROCESSID and IsDeleted = 0 and CannedType = 'Collection'
+
+select * from CannedMessageMaster with(nolock) where ProcessId = @PROCESSID and IsDeleted = 0 and CannedType = 'Article'
+
+select Id,ParentId,Message,LanguageCode from CannedMessageMaster with(nolock) where ProcessId = @PROCESSID and IsDeleted = 0 and CannedType = 'Message' 
+UNION ALL
+select Id,CannedId as ParentId,MessageBody,LanguageCode as Message from unfyd_canned_responses_ml with(nolock) where ProcessId = @PROCESSID and IsDeleted = 0and IsDeleted = 0
+
+		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+		[Message] as Name,shortcode,[MessageName] as MessageName,um.UserName AgentId,ParentId,CollectionName 
+		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0
+
+END
+
+IF @FLAG = 'GET_DATA'
+BEGIN
+		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+		[Message] as Name,shortcode,
+		COALESCE(cm.MessageName, CASE WHEN cm.ParentId IS NOT NULL THEN cm.[Message] END) AS MessageName,
+		--[MessageName] as MessageName,
+		
+		um.UserName AgentId,ParentId,
+		
+		COALESCE(cm.CollectionName, CASE WHEN cm.ParentId IS NULL THEN cm.[Message] END) AS CollectionName
+		--CollectionName 
+		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 and ParentId is Null
+
+		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+		[Message] as Name,shortcode,
+		
+		COALESCE(cm.MessageName, CASE WHEN cm.ParentId IS NOT NULL THEN cm.[Message] END) AS MessageName,
+		--[MessageName] as MessageName,
+		
+		um.UserName AgentId,ParentId,
+		
+		COALESCE(cm.CollectionName, CASE WHEN cm.ParentId IS NULL THEN cm.[Message] END) AS CollectionName
+		--CollectionName 
+		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 and ParentId is not Null
+ 
+ 
+		select Id,Null as ChannelCategory,LanguageCode, Null as ApprovalStatus, MessageBody as Name,
+		NULL as shortcode,NULL as MessageName,NULL as AgentId,CannedId as ParentId, NULL as CollectionName
+		from unfyd_canned_responses_ml where ProcessId = @PROCESSID
+
+		SELECT cm.Id,ChannelCategory,cm.LanguageCode,ApprovalStatus,
+		[Message] as Name,shortcode,
+		
+		COALESCE(cm.MessageName, CASE WHEN cm.ParentId IS NOT NULL THEN cm.[Message] END) AS MessageName,
+		[MessageName] as MessageName,
+		
+		um.UserName AgentId,ParentId,
+		COALESCE(cm.CollectionName, CASE WHEN cm.ParentId IS NULL THEN cm.[Message] END) AS CollectionName
+		--CollectionName 
+		FROM [CannedMessageMaster] CM  WITH (NOLOCK) left outer join UserMaster um  WITH (NOLOCK) on cm.AgentId = um.Id
+		where cm.ProcessId = @PROCESSID and cm.IsDeleted = 0 
+END
+
+IF @FLAG = 'UPDATE_MESSAGE'
+BEGIN
+	update [CannedMessageMaster] set Message = @MESSAGE where Id = @ID;
+	SELECT 'Data updated successfully' as result;
+END
+
+IF @FLAG = 'UPDATE_MESSAGE_ML'
+BEGIN
+	update unfyd_canned_responses_ml set MessageBody = @MESSAGE where Id = @ID;
+	SELECT 'Data updated successfully' as result;
+END
+
+	COMMIT TRANSACTION
+END TRY
+BEGIN CATCH
+	PRINT ('Inside Catch');
+	PRINT (ERROR_MESSAGE());
+
+	IF @@TRANCOUNT > 0
+	BEGIN
+		ROLLBACK TRANSACTION [CannedMessageMaster];                    
+	END
+
+	COMMIT TRANSACTION
+END CATCH
+END
+
+

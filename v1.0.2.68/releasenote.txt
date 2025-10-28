@@ -1,0 +1,5 @@
+Version Release Notes - V1.0.2.68
+Date: 30/07/2025 
+New Features: -NA
+Bug Fixes: - Added the HSM Reports Dropdown in the latest code.
+Database Changes: NA

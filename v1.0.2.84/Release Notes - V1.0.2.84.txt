@@ -1,0 +1,6 @@
+Version Release Notes -V1.0.2.84.txt
+ 
+Date: 21/08/2025  
+ 
+New Features: - 
+1. Merged Skill, UserGroup and CaseType Multi Level Approval Process

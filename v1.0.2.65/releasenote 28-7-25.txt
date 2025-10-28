@@ -1,0 +1,5 @@
+Version Release Notes - V1.0.2.65
+Date: 28/07/2025
+New Features: -NA
+Bug Fixes: - Fixed the issue where the Summary was showing the same data for every session Id.
+Database Changes: NA

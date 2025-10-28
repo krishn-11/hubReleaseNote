@@ -1,0 +1,12 @@
+Version Release Notes - v1.0.2.66
+
+Date: 25/07/2025
+
+New Features: - 
+Bug Fixes: - LINK-HUB intergrated bug resolved.
+1.Master data management>>Channel configuration-The Next button on the Channel Configuration page is unresponsive during editing
+2.Master data management>>Channel configuration-The changes made on the account credentials page are not being saved as the Save button is unresponsive
+3.LINK>>Templates-The added templates are not visible in the templates section, even though a success pop-up is displayed
+4.LINK>>Attachments-[Observation] The attachment upload dropdown does not include the KB option.
+
+Database Changes:

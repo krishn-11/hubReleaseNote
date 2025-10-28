@@ -1,0 +1,13 @@
+Release Notes
+ 
+Date: 20/08/2025  
+ 
+Version: Release Notes v1.0.2.82
+New Features:
+- None
+
+Bug Fixes:
+- completed UI review points as per XD in Document configuration, quote approval & validation rule components in DOC-OCR
+- worked on PITCH UI review points as per XD.
+Database Changes:
+- None

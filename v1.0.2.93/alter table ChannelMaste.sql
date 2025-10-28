@@ -1,0 +1,1 @@
+alter table ChannelMaster add PreviewName nvarchar(100) null

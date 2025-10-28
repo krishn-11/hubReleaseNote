@@ -1,0 +1,7 @@
+Version Release Notes - v1.0.2.71
+Date: 31/07/2025
+New Features:- Document group master Reference module functionality added
+ 
+Bug Fixes: - patching issue fixed for short code
+ 
+Database Changes: none

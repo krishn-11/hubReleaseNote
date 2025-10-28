@@ -1,0 +1,10 @@
+Version Release Notes - v1.0.2.70
+ 
+Date: 31/07/2025
+ 
+New Features:- in cookie-configuration.ts file decrypting a user's information stored in the localstorage (authuser) and fetching the processid from it
+
+Bug Fixes: - 
+
+Database Changes: none
+ 

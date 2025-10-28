@@ -1,0 +1,4 @@
+Version Release Notes - V1.0.2.75
+Date: 07/08/2025   
+1)Canned Message inside a article we can add a multiple messages and update the meassge
+2)Form builder unnecessary console log remove and slowness of form builder 

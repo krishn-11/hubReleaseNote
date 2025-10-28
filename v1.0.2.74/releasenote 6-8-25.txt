@@ -1,0 +1,5 @@
+Version Release Notes - V1.0.2.74
+Date: 06/08/2025   
+New Features: - None 
+Bug Fixes: - Transcript report css changes like removing tooltip, and message column should ne broad and need to change other column space  
+Database Changes: - None 

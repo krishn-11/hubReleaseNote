@@ -1,0 +1,8 @@
+Version Release Notes - V1.0.2.72 
+Date: 01/08/2025   
+New Features: - Implement api for get audience list running status 
+Bug Fixes: - 
+Issue fixed in Edit audience List on condition basic,
+Fixed issue for headers in api module,
+Audience name  validation in edit page,
+Database Changes: - None 
